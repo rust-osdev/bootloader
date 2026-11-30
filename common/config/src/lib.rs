@@ -43,16 +43,31 @@ impl Default for BootConfig {
 
 /// Configuration for the frame buffer used for graphical output.
 #[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone, Copy)]
+#[serde(default)]
 #[non_exhaustive]
 pub struct FrameBuffer {
-    /// Instructs the bootloader to set up a framebuffer format that has at least the given height.
+    /// Instructs the UEFI bootloader to prefer a framebuffer at least this high.
     ///
-    /// If this is not possible, the bootloader will fall back to a smaller format.
+    /// If no available mode meets the minimum, the best available mode within the
+    /// configured maximum dimensions is used instead.
     pub minimum_framebuffer_height: Option<u64>,
-    /// Instructs the bootloader to set up a framebuffer format that has at least the given width.
+    /// Instructs the UEFI bootloader to prefer a framebuffer at least this wide.
     ///
-    /// If this is not possible, the bootloader will fall back to a smaller format.
+    /// If no available mode meets the minimum, the best available mode within the
+    /// configured maximum dimensions is used instead.
     pub minimum_framebuffer_width: Option<u64>,
+    /// Preferred framebuffer height. Defaults to 800 pixels when unset.
+    ///
+    /// Minimum and maximum constraints take precedence over this preference.
+    pub preferred_framebuffer_height: Option<u64>,
+    /// Preferred framebuffer width. Defaults to 1280 pixels when unset.
+    ///
+    /// Minimum and maximum constraints take precedence over this preference.
+    pub preferred_framebuffer_width: Option<u64>,
+    /// Maximum framebuffer height. Modes larger than this are not selected.
+    pub maximum_framebuffer_height: Option<u64>,
+    /// Maximum framebuffer width. Modes larger than this are not selected.
+    pub maximum_framebuffer_width: Option<u64>,
 }
 
 /// An enum representing the available verbosity level filters of the logger.
