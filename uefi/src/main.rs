@@ -34,6 +34,9 @@ use x86_64::{
 };
 
 mod memory_descriptor;
+mod mode_selection;
+
+use mode_selection::select_framebuffer_resolution;
 
 struct BootFile {
     disk: &'static CStr16,
@@ -351,42 +354,37 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
     let gop_handle = boot::get_handle_for_protocol::<GraphicsOutput>().ok()?;
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle).ok()?;
 
-    let minimum_height = config
-        .frame_buffer
-        .minimum_framebuffer_height
-        .and_then(|height| usize::try_from(height).ok());
-    let minimum_width = config
-        .frame_buffer
-        .minimum_framebuffer_width
-        .and_then(|width| usize::try_from(width).ok());
-
-    // Prefer the smallest mode that satisfies the configured minimums. This
-    // avoids selecting an unnecessarily large mode just because firmware
-    // enumerates it last.
-    let mode = {
-        let mut modes = gop.modes();
-        let best_fit = modes
-            .by_ref()
-            .filter(|mode| {
-                let (width, height) = mode.info().resolution();
-                minimum_width.is_none_or(|minimum| width >= minimum)
-                    && minimum_height.is_none_or(|minimum| height >= minimum)
-            })
-            .min_by_key(|mode| {
-                let (width, height) = mode.info().resolution();
-                (width * height, width, height)
-            });
-
-        // The documented fallback when no mode satisfies the minimums is to
-        // use the largest available mode. With no minimums, this also avoids
-        // inheriting an arbitrary low-resolution firmware default.
-        best_fit.or_else(|| {
-            modes.max_by_key(|mode| {
-                let (width, height) = mode.info().resolution();
-                (width * height, width, height)
-            })
-        })
-    };
+    let selected_resolution = select_framebuffer_resolution(
+        gop.modes().map(|mode| mode.info().resolution()),
+        config
+            .frame_buffer
+            .minimum_framebuffer_width
+            .map(|width| usize::try_from(width).unwrap()),
+        config
+            .frame_buffer
+            .minimum_framebuffer_height
+            .map(|height| usize::try_from(height).unwrap()),
+        config
+            .frame_buffer
+            .maximum_framebuffer_width
+            .map(|width| usize::try_from(width).unwrap()),
+        config
+            .frame_buffer
+            .maximum_framebuffer_height
+            .map(|height| usize::try_from(height).unwrap()),
+        config
+            .frame_buffer
+            .preferred_framebuffer_width
+            .map(|width| usize::try_from(width).unwrap()),
+        config
+            .frame_buffer
+            .preferred_framebuffer_height
+            .map(|height| usize::try_from(height).unwrap()),
+    );
+    let mode = selected_resolution.and_then(|resolution| {
+        gop.modes()
+            .find(|mode| mode.info().resolution() == resolution)
+    });
     if let Some(mode) = mode {
         gop.set_mode(&mode)
             .expect("Failed to apply the desired display mode");
