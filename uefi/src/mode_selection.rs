@@ -85,15 +85,7 @@ mod tests {
         let modes = [(2560, 1600), (1920, 1200), (1920, 1080), (3840, 2160)];
 
         assert_eq!(
-            select_framebuffer_resolution(
-                modes,
-                Some(1920),
-                Some(1080),
-                None,
-                None,
-                None,
-                None
-            ),
+            select_framebuffer_resolution(modes, Some(1920), Some(1080), None, None, None, None),
             Some((1920, 1080))
         );
     }
@@ -103,15 +95,7 @@ mod tests {
         let modes = [(1280, 800), (1920, 1080), (2560, 1440)];
 
         assert_eq!(
-            select_framebuffer_resolution(
-                modes,
-                None,
-                None,
-                None,
-                None,
-                Some(1920),
-                Some(1080)
-            ),
+            select_framebuffer_resolution(modes, None, None, None, None, Some(1920), Some(1080)),
             Some((1920, 1080))
         );
     }
@@ -157,15 +141,7 @@ mod tests {
         let modes = [(1920, 1080), (2560, 1440)];
 
         assert_eq!(
-            select_framebuffer_resolution(
-                modes,
-                None,
-                None,
-                Some(1280),
-                Some(800),
-                None,
-                None
-            ),
+            select_framebuffer_resolution(modes, None, None, Some(1280), Some(800), None, None),
             None
         );
     }
