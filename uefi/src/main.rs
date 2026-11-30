@@ -1,5 +1,5 @@
-#![no_std]
-#![no_main]
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use crate::memory_descriptor::UefiMemoryDescriptor;
@@ -56,6 +56,7 @@ const RAMDISK_FILE: BootFile = BootFile {
     tftp: cstr8!("ramdisk"),
 };
 
+#[cfg(not(test))]
 #[entry]
 fn main() -> Status {
     let mut boot_mode = BootMode::Disk;
