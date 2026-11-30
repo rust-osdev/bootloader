@@ -351,28 +351,41 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
     let gop_handle = boot::get_handle_for_protocol::<GraphicsOutput>().ok()?;
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle).ok()?;
 
+    let minimum_height = config
+        .frame_buffer
+        .minimum_framebuffer_height
+        .and_then(|height| usize::try_from(height).ok());
+    let minimum_width = config
+        .frame_buffer
+        .minimum_framebuffer_width
+        .and_then(|width| usize::try_from(width).ok());
+
+    // Prefer the smallest mode that satisfies the configured minimums. This
+    // avoids selecting an unnecessarily large mode just because firmware
+    // enumerates it last.
     let mode = {
-        let modes = gop.modes();
-        match (
-            config
-                .frame_buffer
-                .minimum_framebuffer_height
-                .map(|v| usize::try_from(v).unwrap()),
-            config
-                .frame_buffer
-                .minimum_framebuffer_width
-                .map(|v| usize::try_from(v).unwrap()),
-        ) {
-            (Some(height), Some(width)) => modes
-                .filter(|m| {
-                    let res = m.info().resolution();
-                    res.1 >= height && res.0 >= width
-                })
-                .last(),
-            (Some(height), None) => modes.filter(|m| m.info().resolution().1 >= height).last(),
-            (None, Some(width)) => modes.filter(|m| m.info().resolution().0 >= width).last(),
-            _ => None,
-        }
+        let mut modes = gop.modes();
+        let best_fit = modes
+            .by_ref()
+            .filter(|mode| {
+                let (width, height) = mode.info().resolution();
+                minimum_width.is_none_or(|minimum| width >= minimum)
+                    && minimum_height.is_none_or(|minimum| height >= minimum)
+            })
+            .min_by_key(|mode| {
+                let (width, height) = mode.info().resolution();
+                (width * height, width, height)
+            });
+
+        // The documented fallback when no mode satisfies the minimums is to
+        // use the largest available mode. With no minimums, this also avoids
+        // inheriting an arbitrary low-resolution firmware default.
+        best_fit.or_else(|| {
+            modes.max_by_key(|mode| {
+                let (width, height) = mode.info().resolution();
+                (width * height, width, height)
+            })
+        })
     };
     if let Some(mode) = mode {
         gop.set_mode(&mode)
