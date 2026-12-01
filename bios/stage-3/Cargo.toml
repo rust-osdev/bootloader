@@ -16,7 +16,7 @@ bootloader-x86_64-bios-common = { workspace = true }
 workspace = true
 features = [
     "regular",
-    "size_16",
+    "size_20",
     "unicode-basic-latin",
     "unicode-latin-1-supplement",
 ]

@@ -2,7 +2,7 @@ use bootloader_x86_64_bios_common::{BiosFramebufferInfo, PixelFormat, racy_cell:
 use core::{fmt, ptr};
 use noto_sans_mono_bitmap::{FontWeight, RasterHeight, RasterizedChar, get_raster};
 
-const RASTER_HEIGHT: RasterHeight = RasterHeight::Size16;
+const RASTER_HEIGHT: RasterHeight = RasterHeight::Size20;
 
 static WRITER: RacyCell<Option<ScreenWriter>> = RacyCell::new(None);
 pub struct Writer;

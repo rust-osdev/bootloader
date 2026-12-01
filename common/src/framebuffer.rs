@@ -19,7 +19,7 @@ mod font_constants {
 
     /// Height of each char raster. The font size is ~73% of this. Thus, this is the line height that
     /// enables multiple characters to be side-by-side and appear optically in one line in a natural way.
-    pub const CHAR_RASTER_HEIGHT: RasterHeight = RasterHeight::Size16;
+    pub const CHAR_RASTER_HEIGHT: RasterHeight = RasterHeight::Size20;
 
     /// The width of each single symbol of the mono space font.
     pub const CHAR_RASTER_WIDTH: usize = get_raster_width(FontWeight::Regular, CHAR_RASTER_HEIGHT);

@@ -26,7 +26,7 @@ log = "0.4.17"
 workspace = true
 features = [
     "regular",
-    "size_16",
+    "size_20",
     "unicode-basic-latin",
     # required for the fallback char '�'
     "unicode-specials",
