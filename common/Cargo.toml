@@ -23,8 +23,7 @@ uart_16550 = "0.8.0"
 log = "0.4.17"
 
 [dependencies.noto-sans-mono-bitmap]
-version = "0.4.0"
-default-features = false
+workspace = true
 features = [
     "regular",
     "size_16",
