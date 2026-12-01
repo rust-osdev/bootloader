@@ -8,6 +8,9 @@
   the mono font the standard way, like terminals and editors: characters are
   sharper, share a common baseline, and are no longer cut off. The UEFI
   bootloader and BIOS stage 4 are about 14% smaller.
+- BIOS stage 3 uses `noto-sans-mono-bitmap` 0.4 instead of 0.1 and only
+  compiles the one font variant it uses. This speeds up clean builds of the
+  `bootloader` crate by about 25% and makes BIOS stage 3 about 24% smaller.
 
 # 0.11.17 - 2026-07-27
 

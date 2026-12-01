@@ -11,7 +11,16 @@ description = "Third BIOS stage of the `bootloader` crate"
 
 [dependencies]
 bootloader-x86_64-bios-common = { workspace = true }
-noto-sans-mono-bitmap = "0.1.5"
+
+[dependencies.noto-sans-mono-bitmap]
+version = "0.4.0"
+default-features = false
+features = [
+    "regular",
+    "size_16",
+    "unicode-basic-latin",
+    "unicode-latin-1-supplement",
+]
 
 # This currently causes a cargo warning, but it is required for publishing to crates.io.
 # See https://github.com/rust-lang/cargo/issues/8264 for details.
