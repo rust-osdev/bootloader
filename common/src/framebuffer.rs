@@ -17,7 +17,7 @@ const BORDER_PADDING: usize = 1;
 mod font_constants {
     use super::*;
 
-    /// Height of each char raster. The font size is ~0.84% of this. Thus, this is the line height that
+    /// Height of each char raster. The font size is ~73% of this. Thus, this is the line height that
     /// enables multiple characters to be side-by-side and appear optically in one line in a natural way.
     pub const CHAR_RASTER_HEIGHT: RasterHeight = RasterHeight::Size16;
 
@@ -112,7 +112,7 @@ impl FrameBufferWriter {
     /// Prints a rendered char into the framebuffer.
     /// Updates `self.x_pos`.
     fn write_rendered_char(&mut self, rendered_char: RasterizedChar) {
-        for (y, row) in rendered_char.raster().iter().enumerate() {
+        for (y, row) in rendered_char.rows().enumerate() {
             for (x, byte) in row.iter().enumerate() {
                 self.write_pixel(self.x_pos + x, self.y_pos + y, *byte);
             }
