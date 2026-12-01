@@ -6,7 +6,7 @@ use noto_sans_mono_bitmap::{
 };
 
 /// Additional vertical space between lines
-const LINE_SPACING: usize = 2;
+const LINE_SPACING: usize = 0;
 /// Additional horizontal space between characters.
 const LETTER_SPACING: usize = 0;
 
