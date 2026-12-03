@@ -242,7 +242,7 @@ fn load_file_from_tftp_boot_server(name: &CStr8) -> Option<&'static mut [u8]> {
 }
 
 fn allocate_loader_data(size: usize) -> &'static mut [u8] {
-    let mut ptr = boot::allocate_pages(
+    let ptr = boot::allocate_pages(
         AllocateType::AnyPages,
         MemoryType::LOADER_DATA,
         ((size - 1) / 4096) + 1,
@@ -356,7 +356,7 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle).ok()?;
 
     let selected_resolution = select_framebuffer_resolution(
-        gop.modes().map(|mode| mode.info().resolution()),
+        || gop.modes().map(|mode| mode.info().resolution()),
         config
             .frame_buffer
             .minimum_framebuffer_width
@@ -375,21 +375,26 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
             .map(|height| usize::try_from(height).unwrap()),
         config
             .frame_buffer
-            .preferred_framebuffer_width
-            .map(|width| usize::try_from(width).unwrap()),
-        config
-            .frame_buffer
-            .preferred_framebuffer_height
-            .map(|height| usize::try_from(height).unwrap()),
+            .preferred_framebuffer_resolutions
+            .iter()
+            .map(|(width, height)| {
+                (
+                    usize::try_from(*width).unwrap(),
+                    usize::try_from(*height).unwrap(),
+                )
+            }),
     );
-    let mode = selected_resolution.and_then(|resolution| {
-        gop.modes()
-            .find(|mode| mode.info().resolution() == resolution)
-    });
-    if let Some(mode) = mode {
-        gop.set_mode(&mode)
-            .expect("Failed to apply the desired display mode");
-    }
+    let Some(selected_resolution) = selected_resolution else {
+        log::warn!("No framebuffer resolution satisfies the configured constraints");
+        return None;
+    };
+
+    let mode = gop
+        .modes()
+        .find(|mode| mode.info().resolution() == selected_resolution)?;
+
+    gop.set_mode(&mode)
+        .expect("Failed to apply the desired display mode");
 
     let mode_info = gop.current_mode_info();
     let mut framebuffer = gop.frame_buffer();
