@@ -1,5 +1,5 @@
-#![no_std]
-#![no_main]
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use crate::memory_descriptor::UefiMemoryDescriptor;
@@ -34,6 +34,9 @@ use x86_64::{
 };
 
 mod memory_descriptor;
+mod mode_selection;
+
+use mode_selection::select_framebuffer_resolution;
 
 struct BootFile {
     disk: &'static CStr16,
@@ -53,6 +56,7 @@ const RAMDISK_FILE: BootFile = BootFile {
     tftp: cstr8!("ramdisk"),
 };
 
+#[cfg(not(test))]
 #[entry]
 fn main() -> Status {
     let mut boot_mode = BootMode::Disk;
@@ -238,7 +242,7 @@ fn load_file_from_tftp_boot_server(name: &CStr8) -> Option<&'static mut [u8]> {
 }
 
 fn allocate_loader_data(size: usize) -> &'static mut [u8] {
-    let mut ptr = boot::allocate_pages(
+    let ptr = boot::allocate_pages(
         AllocateType::AnyPages,
         MemoryType::LOADER_DATA,
         ((size - 1) / 4096) + 1,
@@ -351,33 +355,46 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
     let gop_handle = boot::get_handle_for_protocol::<GraphicsOutput>().ok()?;
     let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle).ok()?;
 
-    let mode = {
-        let modes = gop.modes();
-        match (
-            config
-                .frame_buffer
-                .minimum_framebuffer_height
-                .map(|v| usize::try_from(v).unwrap()),
-            config
-                .frame_buffer
-                .minimum_framebuffer_width
-                .map(|v| usize::try_from(v).unwrap()),
-        ) {
-            (Some(height), Some(width)) => modes
-                .filter(|m| {
-                    let res = m.info().resolution();
-                    res.1 >= height && res.0 >= width
-                })
-                .last(),
-            (Some(height), None) => modes.filter(|m| m.info().resolution().1 >= height).last(),
-            (None, Some(width)) => modes.filter(|m| m.info().resolution().0 >= width).last(),
-            _ => None,
-        }
+    let selected_resolution = select_framebuffer_resolution(
+        || gop.modes().map(|mode| mode.info().resolution()),
+        config
+            .frame_buffer
+            .minimum_framebuffer_width
+            .map(|width| usize::try_from(width).unwrap()),
+        config
+            .frame_buffer
+            .minimum_framebuffer_height
+            .map(|height| usize::try_from(height).unwrap()),
+        config
+            .frame_buffer
+            .maximum_framebuffer_width
+            .map(|width| usize::try_from(width).unwrap()),
+        config
+            .frame_buffer
+            .maximum_framebuffer_height
+            .map(|height| usize::try_from(height).unwrap()),
+        config
+            .frame_buffer
+            .preferred_framebuffer_resolutions
+            .iter()
+            .map(|(width, height)| {
+                (
+                    usize::try_from(*width).unwrap(),
+                    usize::try_from(*height).unwrap(),
+                )
+            }),
+    );
+    let Some(selected_resolution) = selected_resolution else {
+        log::warn!("No framebuffer resolution satisfies the configured constraints");
+        return None;
     };
-    if let Some(mode) = mode {
-        gop.set_mode(&mode)
-            .expect("Failed to apply the desired display mode");
-    }
+
+    let mode = gop
+        .modes()
+        .find(|mode| mode.info().resolution() == selected_resolution)?;
+
+    gop.set_mode(&mode)
+        .expect("Failed to apply the desired display mode");
 
     let mode_info = gop.current_mode_info();
     let mut framebuffer = gop.frame_buffer();
