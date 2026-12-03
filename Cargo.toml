@@ -40,9 +40,10 @@ uefi = ["dep:gpt"]
 
 [dependencies]
 anyhow = "1.0.32"
-fatfs = { version = "0.3.4", default-features = false, features = [
+fatfs = { git = "https://github.com/rafalh/rust-fatfs.git", default-features = false, features = [
     "std",
     "alloc",
+    "lfn",
 ] }
 tempfile = "3.27.0"
 mbrman = { version = "0.5.1", optional = true }

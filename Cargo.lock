@@ -267,12 +267,10 @@ checksum = "9f1f227452a390804cdb637b74a86990f2a7d7ba4b7d5693aac9b4dd6defd8d6"
 
 [[package]]
 name = "fatfs"
-version = "0.3.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05669f8e7e2d7badc545c513710f0eba09c2fbef683eb859fd79c46c355048e0"
+version = "0.4.0"
+source = "git+https://github.com/rafalh/rust-fatfs.git#38b3a7950bf0e765e34286d1dfe76c519ee347e2"
 dependencies = [
- "bitflags 1.3.2",
- "byteorder",
+ "bitflags 2.13.1",
  "log",
 ]
 
