@@ -4,6 +4,15 @@
   (e.g., via the SIMPLE_TEXT_OUTPUT_PROTOCOL) is no longer replicated to the
   serial device. The bootloader's own logger now takes full ownership of the
   serial device, ensuring safe and reliable logging.
+- The framebuffer log output uses `noto-sans-mono-bitmap` 0.4, which renders
+  the mono font the standard way, like terminals and editors: characters are
+  sharper, share a common baseline, and are no longer cut off. To keep the
+  text about as large as before, it uses a 20 px instead of a 16 px raster
+  height (a 14.7 px instead of a 14 px font) without extra spacing between
+  lines. The UEFI bootloader and BIOS stage 4 are about 10% smaller.
+- BIOS stage 3 uses `noto-sans-mono-bitmap` 0.4 instead of 0.1 and only
+  compiles the one font variant it uses. This speeds up clean builds of the
+  `bootloader` crate by about 25% and makes BIOS stage 3 about 14% smaller.
 
 # 0.11.17 - 2026-07-27
 

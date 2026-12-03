@@ -1,6 +1,8 @@
 use bootloader_x86_64_bios_common::{BiosFramebufferInfo, PixelFormat, racy_cell::RacyCell};
 use core::{fmt, ptr};
-use noto_sans_mono_bitmap::{BitmapChar, BitmapHeight, FontWeight, get_bitmap};
+use noto_sans_mono_bitmap::{FontWeight, RasterHeight, RasterizedChar, get_raster};
+
+const RASTER_HEIGHT: RasterHeight = RasterHeight::Size20;
 
 static WRITER: RacyCell<Option<ScreenWriter>> = RacyCell::new(None);
 pub struct Writer;
@@ -46,7 +48,7 @@ impl ScreenWriter {
     }
 
     fn newline(&mut self) {
-        self.y_pos += 14 + LINE_SPACING;
+        self.y_pos += RASTER_HEIGHT.val() + LINE_SPACING;
         self.carriage_return()
     }
 
@@ -74,7 +76,7 @@ impl ScreenWriter {
             '\n' => self.newline(),
             '\r' => self.carriage_return(),
             c => {
-                let bitmap_char = get_bitmap(c, FontWeight::Regular, BitmapHeight::Size14).unwrap();
+                let bitmap_char = get_raster(c, FontWeight::Regular, RASTER_HEIGHT).unwrap();
                 if self.x_pos + bitmap_char.width() > self.width() {
                     self.newline();
                 }
@@ -86,8 +88,8 @@ impl ScreenWriter {
         }
     }
 
-    fn write_rendered_char(&mut self, rendered_char: BitmapChar) {
-        for (y, row) in rendered_char.bitmap().iter().enumerate() {
+    fn write_rendered_char(&mut self, rendered_char: RasterizedChar) {
+        for (y, row) in rendered_char.rows().enumerate() {
             for (x, byte) in row.iter().enumerate() {
                 self.write_pixel(self.x_pos + x, self.y_pos + y, *byte);
             }

@@ -32,6 +32,7 @@ bootloader_api = { version = "0.11.17", path = "api" }
 bootloader-x86_64-common = { version = "0.11.17", path = "common" }
 bootloader-boot-config = { version = "0.11.17", path = "common/config" }
 bootloader-x86_64-bios-common = { version = "0.11.17", path = "bios/common" }
+noto-sans-mono-bitmap = { version = "0.4.0", default-features = false }
 
 [features]
 default = ["bios", "uefi"]
