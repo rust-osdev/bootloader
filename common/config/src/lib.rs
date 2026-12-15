@@ -1,116 +1,13 @@
 #![no_std]
 
-use core::fmt;
-use serde::{
-    Deserialize, Deserializer, Serialize, Serializer,
-    de::{Error as DeError, SeqAccess, Visitor},
-    ser::SerializeSeq,
-};
+use arrayvec::ArrayVec;
+use serde::{Deserialize, Serialize};
 
 /// Maximum number of preferred framebuffer resolutions.
 pub const MAX_PREFERRED_RESOLUTIONS: usize = 16;
 
 /// A fixed-capacity list of preferred framebuffer resolutions.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PreferredResolutions {
-    entries: [(u64, u64); MAX_PREFERRED_RESOLUTIONS],
-    len: usize,
-}
-
-impl PreferredResolutions {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn push(&mut self, resolution: (u64, u64)) -> Result<(), (u64, u64)> {
-        if self.len == MAX_PREFERRED_RESOLUTIONS {
-            return Err(resolution);
-        }
-
-        self.entries[self.len] = resolution;
-        self.len += 1;
-        Ok(())
-    }
-
-    pub fn iter(&self) -> core::slice::Iter<'_, (u64, u64)> {
-        self.entries[..self.len].iter()
-    }
-
-    pub fn len(&self) -> usize {
-        self.len
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len == 0
-    }
-}
-
-impl Default for PreferredResolutions {
-    fn default() -> Self {
-        Self {
-            entries: [(0, 0); MAX_PREFERRED_RESOLUTIONS],
-            len: 0,
-        }
-    }
-}
-
-impl Serialize for PreferredResolutions {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        let mut seq = serializer.serialize_seq(Some(self.len))?;
-
-        for resolution in self.iter() {
-            seq.serialize_element(resolution)?;
-        }
-
-        seq.end()
-    }
-}
-
-impl<'de> Deserialize<'de> for PreferredResolutions {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        struct PreferredResolutionsVisitor;
-
-        impl<'de> Visitor<'de> for PreferredResolutionsVisitor {
-            type Value = PreferredResolutions;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-                write!(
-                    formatter,
-                    "a list of at most {} framebuffer resolutions",
-                    MAX_PREFERRED_RESOLUTIONS
-                )
-            }
-
-            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
-            where
-                A: SeqAccess<'de>,
-            {
-                let mut resolutions = PreferredResolutions::new();
-
-                while let Some(resolution) = seq.next_element()? {
-                    if resolutions.len == MAX_PREFERRED_RESOLUTIONS {
-                        return Err(A::Error::invalid_length(
-                            MAX_PREFERRED_RESOLUTIONS + 1,
-                            &self,
-                        ));
-                    }
-
-                    resolutions.push(resolution).unwrap();
-                }
-
-                Ok(resolutions)
-            }
-        }
-
-        deserializer.deserialize_seq(PreferredResolutionsVisitor)
-    }
-}
+pub type PreferredResolutions = ArrayVec<(u64, u64), MAX_PREFERRED_RESOLUTIONS>;
 
 /// Configures the boot behavior of the bootloader.
 #[derive(Serialize, Deserialize)]
@@ -152,7 +49,7 @@ impl Default for BootConfig {
 }
 
 /// Configuration for the frame buffer used for graphical output.
-#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct FrameBuffer {

@@ -56,7 +56,6 @@ const RAMDISK_FILE: BootFile = BootFile {
     tftp: cstr8!("ramdisk"),
 };
 
-#[cfg(not(test))]
 #[entry]
 fn main() -> Status {
     let mut boot_mode = BootMode::Disk;

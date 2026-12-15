@@ -8,3 +8,4 @@ repository.workspace = true
 
 [dependencies]
 serde = { version = "1.0.152", default-features = false, features = ["derive"] }
+arrayvec = { version = "0.7", default-features = false, features = ["serde"] }

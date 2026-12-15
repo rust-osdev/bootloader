@@ -74,6 +74,9 @@ jobs:
       - name: Run bootloader common tests
         if: runner.arch == 'X64'
         run: cargo test -p bootloader-x86_64-common
+      - name: Run bootloader uefi tests
+        if: runner.arch == 'X64'
+        run: cargo test -p bootloader-x86_64-uefi
       - name: Run integration tests
         run: cargo test -- --test-threads 1
 
