@@ -6,9 +6,6 @@ use serde::{Deserialize, Serialize};
 /// Maximum number of preferred framebuffer resolutions.
 pub const MAX_PREFERRED_RESOLUTIONS: usize = 16;
 
-/// A fixed-capacity list of preferred framebuffer resolutions.
-pub type PreferredResolutions = ArrayVec<(u64, u64), MAX_PREFERRED_RESOLUTIONS>;
-
 /// Configures the boot behavior of the bootloader.
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
@@ -79,7 +76,7 @@ pub struct FrameBuffer {
     /// the configured minimum and maximum dimensions. If none match, it
     /// selects the largest supported resolution satisfying those constraints.
     /// At most [`MAX_PREFERRED_RESOLUTIONS`] entries are supported.
-    pub preferred_framebuffer_resolutions: PreferredResolutions,
+    pub preferred_framebuffer_resolutions: ArrayVec<(u64, u64), MAX_PREFERRED_RESOLUTIONS>,
 }
 
 /// An enum representing the available verbosity level filters of the logger.
