@@ -45,18 +45,16 @@ impl Bpb {
         let total_sectors_16 = u16::from_le_bytes(raw[19..21].try_into().unwrap());
         let total_sectors_32 = u32::from_le_bytes(raw[32..36].try_into().unwrap());
 
-        let root_cluster;
-        let fat_size_32;
-
-        if fat_size_16 == 0 {
+        let (fat_size_32, root_cluster) = if fat_size_16 == 0 {
             // FAT32
-            fat_size_32 = u32::from_le_bytes(raw[36..40].try_into().unwrap());
-            root_cluster = u32::from_le_bytes(raw[44..48].try_into().unwrap());
+            (
+                u32::from_le_bytes(raw[36..40].try_into().unwrap()),
+                u32::from_le_bytes(raw[44..48].try_into().unwrap()),
+            )
         } else {
             // FAT12 or FAT16
-            fat_size_32 = 0;
-            root_cluster = 0;
-        }
+            (0, 0)
+        };
 
         Self {
             bytes_per_sector,

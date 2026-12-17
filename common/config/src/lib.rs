@@ -1,6 +1,10 @@
 #![no_std]
 
+use arrayvec::ArrayVec;
 use serde::{Deserialize, Serialize};
+
+/// Maximum number of preferred framebuffer resolutions.
+pub const MAX_PREFERRED_RESOLUTIONS: usize = 16;
 
 /// Configures the boot behavior of the bootloader.
 #[derive(Serialize, Deserialize)]
@@ -42,17 +46,37 @@ impl Default for BootConfig {
 }
 
 /// Configuration for the frame buffer used for graphical output.
-#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq, Eq, Clone)]
+#[serde(default)]
 #[non_exhaustive]
 pub struct FrameBuffer {
-    /// Instructs the bootloader to set up a framebuffer format that has at least the given height.
+    /// Minimum framebuffer height required.
     ///
-    /// If this is not possible, the bootloader will fall back to a smaller format.
+    /// Modes below this height will not be selected.
     pub minimum_framebuffer_height: Option<u64>,
-    /// Instructs the bootloader to set up a framebuffer format that has at least the given width.
+
+    /// Minimum framebuffer width required.
     ///
-    /// If this is not possible, the bootloader will fall back to a smaller format.
+    /// Modes below this width will not be selected.
     pub minimum_framebuffer_width: Option<u64>,
+
+    /// Maximum framebuffer height allowed.
+    ///
+    /// Modes above this height will not be selected.
+    pub maximum_framebuffer_height: Option<u64>,
+
+    /// Maximum framebuffer width allowed.
+    ///
+    /// Modes above this width will not be selected.
+    pub maximum_framebuffer_width: Option<u64>,
+
+    /// Preferred framebuffer resolutions, ordered from most to least preferred.
+    ///
+    /// The bootloader selects the first supported resolution satisfying
+    /// the configured minimum and maximum dimensions. If none match, it
+    /// selects the largest supported resolution satisfying those constraints.
+    /// At most [`MAX_PREFERRED_RESOLUTIONS`] entries are supported.
+    pub preferred_framebuffer_resolutions: ArrayVec<(u64, u64), MAX_PREFERRED_RESOLUTIONS>,
 }
 
 /// An enum representing the available verbosity level filters of the logger.
