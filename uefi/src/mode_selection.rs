@@ -20,10 +20,10 @@ where
     P: IntoIterator<Item = (usize, usize)>,
 {
     let is_valid = |(width, height): &(usize, usize)| {
-        minimum_width.map_or(true, |minimum| *width >= minimum)
-            && minimum_height.map_or(true, |minimum| *height >= minimum)
-            && maximum_width.map_or(true, |maximum| *width <= maximum)
-            && maximum_height.map_or(true, |maximum| *height <= maximum)
+        minimum_width.is_none_or(|minimum| *width >= minimum)
+            && minimum_height.is_none_or(|minimum| *height >= minimum)
+            && maximum_width.is_none_or(|maximum| *width <= maximum)
+            && maximum_height.is_none_or(|maximum| *height <= maximum)
     };
 
     for preferred in preferred_resolutions {
