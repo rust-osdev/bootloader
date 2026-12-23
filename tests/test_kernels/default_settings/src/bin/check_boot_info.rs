@@ -36,6 +36,21 @@ fn kernel_main(boot_info: &'static mut BootInfo) -> ! {
     // the test kernel has no TLS template
     assert_eq!(boot_info.tls_template.into_option(), None);
 
+    // check that the memory regions are sorted by start address
+    assert!(
+        boot_info
+            .memory_regions
+            .is_sorted_by_key(|region| region.start)
+    );
+
+    // check that there are no unmerged regions
+    assert!(
+        !boot_info
+            .memory_regions
+            .array_windows()
+            .any(|[region1, region2]| region1.kind == region2.kind && region1.end == region2.start)
+    );
+
     exit_qemu(QemuExitCode::Success);
 }
 
