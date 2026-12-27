@@ -16,16 +16,17 @@ pub struct LockedLogger {
 }
 
 impl LockedLogger {
-    /// Create a new instance that logs to the given framebuffer.
+    /// Create a new instance that logs to the given framebuffer, if available.
     pub fn new(
-        framebuffer: &'static mut [u8],
-        info: FrameBufferInfo,
+        framebuffer: Option<(&'static mut [u8], FrameBufferInfo)>,
         frame_buffer_logger_status: bool,
         serial_logger_status: bool,
     ) -> Self {
-        let framebuffer = match frame_buffer_logger_status {
-            true => Some(Spinlock::new(FrameBufferWriter::new(framebuffer, info))),
-            false => None,
+        let framebuffer = match (framebuffer, frame_buffer_logger_status) {
+            (Some((framebuffer, info)), true) => {
+                Some(Spinlock::new(FrameBufferWriter::new(framebuffer, info)))
+            }
+            _ => None,
         };
 
         let serial = match serial_logger_status {

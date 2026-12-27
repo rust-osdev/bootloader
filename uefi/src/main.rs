@@ -400,52 +400,37 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
     // Some GOP implementations only support BltOnly or Bitmask pixel
     // formats — e.g. OVMF's virtio-gpu GOP when virtio-gpu is the
     // only display device. There is no linear framebuffer to hand to
-    // the kernel; instead of panicking, boot headless: log to serial
-    // only and report `framebuffer = None` to the kernel.
-    if matches!(
-        mode_info.pixel_format(),
-        PixelFormat::BltOnly | PixelFormat::Bitmask
-    ) {
-        // A zero-length, never-dereferenced placeholder: framebuffer
-        // logging is disabled below, so no memory is accessed through
-        // this dangling pointer.
-        let empty: &'static mut [u8] =
-            unsafe { slice::from_raw_parts_mut(ptr::NonNull::dangling().as_ptr(), 0) };
-        bootloader_x86_64_common::init_logger(
-            empty,
-            FrameBufferInfo {
-                byte_len: 0,
-                width: 0,
-                height: 0,
-                pixel_format: bootloader_api::info::PixelFormat::Rgb,
-                bytes_per_pixel: 4,
-                stride: 0,
-            },
-            config.log_level,
-            false,
-            config.serial_logging,
-        );
-        log::warn!(
-            "GOP provides no linear framebuffer (pixel format is BltOnly/Bitmask); booting headless"
-        );
-        return None;
-    }
+    // the kernel: log to serial only and report `framebuffer = None`
+    // to the kernel.
+    let supported_pixel_format =
+        !matches!(mode_info.pixel_format(), PixelFormat::BltOnly | PixelFormat::Bitmask);
 
-    let mut framebuffer = gop.frame_buffer();
-    let slice = unsafe { slice::from_raw_parts_mut(framebuffer.as_mut_ptr(), framebuffer.size()) };
-    let info = FrameBufferInfo {
-        byte_len: framebuffer.size(),
-        width: mode_info.resolution().0,
-        height: mode_info.resolution().1,
-        pixel_format: match mode_info.pixel_format() {
-            PixelFormat::Rgb => bootloader_api::info::PixelFormat::Rgb,
-            PixelFormat::Bgr => bootloader_api::info::PixelFormat::Bgr,
-            PixelFormat::Bitmask | PixelFormat::BltOnly => {
-                panic!("Bitmask and BltOnly framebuffers are not supported")
-            }
-        },
-        bytes_per_pixel: 4,
-        stride: mode_info.stride(),
+    let mut raw_framebuffer_info = None;
+    let framebuffer = if supported_pixel_format {
+        let mut framebuffer = gop.frame_buffer();
+        let addr = framebuffer.as_mut_ptr();
+        let slice = unsafe { slice::from_raw_parts_mut(addr, framebuffer.size()) };
+        let info = FrameBufferInfo {
+            byte_len: framebuffer.size(),
+            width: mode_info.resolution().0,
+            height: mode_info.resolution().1,
+            pixel_format: match mode_info.pixel_format() {
+                PixelFormat::Rgb => bootloader_api::info::PixelFormat::Rgb,
+                PixelFormat::Bgr => bootloader_api::info::PixelFormat::Bgr,
+                PixelFormat::Bitmask | PixelFormat::BltOnly => {
+                    unreachable!("handled by `supported_pixel_format` above")
+                }
+            },
+            bytes_per_pixel: 4,
+            stride: mode_info.stride(),
+        };
+        raw_framebuffer_info = Some(RawFrameBufferInfo {
+            addr: PhysAddr::new(addr as u64),
+            info,
+        });
+        Some((slice, info))
+    } else {
+        None
     };
 
     // Disconnect the UEFI console from the serial device.
@@ -456,17 +441,18 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
         }
     }
     bootloader_x86_64_common::init_logger(
-        slice,
-        info,
+        framebuffer,
         config.log_level,
         config.frame_buffer_logging,
         config.serial_logging,
     );
 
-    Some(RawFrameBufferInfo {
-        addr: PhysAddr::new(framebuffer.as_mut_ptr() as u64),
-        info,
-    })
+    if raw_framebuffer_info.is_none() {
+        log::warn!(
+            "GOP provides no linear framebuffer (pixel format is BltOnly/Bitmask); booting headless"
+        );
+    }
+    raw_framebuffer_info
 }
 
 #[cfg(target_os = "uefi")]

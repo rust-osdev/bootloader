@@ -206,8 +206,7 @@ fn init_logger(
     };
 
     bootloader_x86_64_common::init_logger(
-        framebuffer,
-        framebuffer_info,
+        Some((framebuffer, framebuffer_info)),
         log_level,
         frame_buffer_logger_status,
         serial_logger_status,
