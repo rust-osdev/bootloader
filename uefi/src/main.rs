@@ -402,8 +402,10 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
     // only display device. There is no linear framebuffer to hand to
     // the kernel: log to serial only and report `framebuffer = None`
     // to the kernel.
-    let supported_pixel_format =
-        !matches!(mode_info.pixel_format(), PixelFormat::BltOnly | PixelFormat::Bitmask);
+    let supported_pixel_format = !matches!(
+        mode_info.pixel_format(),
+        PixelFormat::BltOnly | PixelFormat::Bitmask
+    );
 
     let mut raw_framebuffer_info = None;
     let framebuffer = if supported_pixel_format {
