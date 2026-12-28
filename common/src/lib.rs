@@ -40,9 +40,7 @@ const PAGE_SIZE: u64 = 4096;
 /// Initialize a text-based logger.
 ///
 /// If a framebuffer is given, it is used as an additional log output (unless
-/// framebuffer logging is disabled). If `None` is passed (e.g. because the
-/// firmware only supports pixel formats with no linear framebuffer), the
-/// logger only writes to the serial port.
+/// framebuffer logging is disabled).
 pub fn init_logger(
     framebuffer: Option<(&'static mut [u8], FrameBufferInfo)>,
     log_level: LevelFilter,
