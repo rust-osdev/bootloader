@@ -9,7 +9,7 @@ use bootloader_x86_64_common::{
     Kernel, RawFrameBufferInfo, SystemInfo, legacy_memory_region::LegacyFrameAllocator,
 };
 use core::net::Ipv4Addr;
-use core::{ptr, slice};
+use core::{fmt, ptr, slice};
 use uefi::boot::SearchType;
 use uefi::mem::memory_map::{MemoryMap, MemoryMapMut};
 use uefi::proto::console::serial::Serial;
@@ -351,8 +351,43 @@ fn create_page_tables(
 }
 
 fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
-    let gop_handle = boot::get_handle_for_protocol::<GraphicsOutput>().ok()?;
-    let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle).ok()?;
+    let frame_buffer_info = configure_display(config);
+    let (framebuffer, raw_framebuffer_info, error) = match frame_buffer_info {
+        Ok((framebuffer, frame_buffer_info, raw_frame_buffer_info)) => (
+            Some((framebuffer, frame_buffer_info)),
+            Some(raw_frame_buffer_info),
+            None,
+        ),
+        Err(error) => (None, None, Some(error)),
+    };
+
+    // Disconnect the UEFI console from the serial device.
+    // Our own logger takes full ownership of the serial device.
+    if let Ok(handles) = boot::locate_handle_buffer(SearchType::ByProtocol(&Serial::GUID)) {
+        for handle in handles.iter() {
+            let _ = boot::disconnect_controller(*handle, None, None);
+        }
+    }
+
+    bootloader_x86_64_common::init_logger(
+        framebuffer,
+        config.log_level,
+        config.frame_buffer_logging,
+        config.serial_logging,
+    );
+
+    if let Some(display_error) = error {
+        log::warn!("{display_error}. Booting headless");
+    }
+
+    raw_framebuffer_info
+}
+
+fn configure_display(
+    config: &BootConfig,
+) -> Result<(&'static mut [u8], FrameBufferInfo, RawFrameBufferInfo), DisplayConfigurationError> {
+    let gop_handle = boot::get_handle_for_protocol::<GraphicsOutput>()?;
+    let mut gop = boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle)?;
 
     let selected_resolution = select_framebuffer_resolution(
         || gop.modes().map(|mode| mode.info().resolution()),
@@ -382,79 +417,69 @@ fn init_logger(config: &BootConfig) -> Option<RawFrameBufferInfo> {
                     usize::try_from(*height).unwrap(),
                 )
             }),
-    );
-    let Some(selected_resolution) = selected_resolution else {
-        log::warn!("No framebuffer resolution satisfies the configured constraints");
-        return None;
-    };
+    )
+    .ok_or(DisplayConfigurationError::NoSupportedResolution)?;
 
     let mode = gop
         .modes()
-        .find(|mode| mode.info().resolution() == selected_resolution)?;
+        .find(|mode| mode.info().resolution() == selected_resolution)
+        .unwrap();
 
-    gop.set_mode(&mode)
-        .expect("Failed to apply the desired display mode");
+    gop.set_mode(&mode)?;
 
     let mode_info = gop.current_mode_info();
 
-    // Some GOP implementations only support BltOnly or Bitmask pixel
-    // formats — e.g. OVMF's virtio-gpu GOP when virtio-gpu is the
-    // only display device. There is no linear framebuffer to hand to
-    // the kernel: log to serial only and report `framebuffer = None`
-    // to the kernel.
-    let supported_pixel_format = !matches!(
-        mode_info.pixel_format(),
-        PixelFormat::BltOnly | PixelFormat::Bitmask
-    );
-
-    let mut raw_framebuffer_info = None;
-    let framebuffer = if supported_pixel_format {
-        let mut framebuffer = gop.frame_buffer();
-        let addr = framebuffer.as_mut_ptr();
-        let slice = unsafe { slice::from_raw_parts_mut(addr, framebuffer.size()) };
-        let info = FrameBufferInfo {
-            byte_len: framebuffer.size(),
-            width: mode_info.resolution().0,
-            height: mode_info.resolution().1,
-            pixel_format: match mode_info.pixel_format() {
-                PixelFormat::Rgb => bootloader_api::info::PixelFormat::Rgb,
-                PixelFormat::Bgr => bootloader_api::info::PixelFormat::Bgr,
-                PixelFormat::Bitmask | PixelFormat::BltOnly => {
-                    unreachable!("handled by `supported_pixel_format` above")
-                }
-            },
-            bytes_per_pixel: 4,
-            stride: mode_info.stride(),
-        };
-        raw_framebuffer_info = Some(RawFrameBufferInfo {
-            addr: PhysAddr::new(addr as u64),
-            info,
-        });
-        Some((slice, info))
-    } else {
-        None
+    let pixel_format = match mode_info.pixel_format() {
+        PixelFormat::Rgb => bootloader_api::info::PixelFormat::Rgb,
+        PixelFormat::Bgr => bootloader_api::info::PixelFormat::Bgr,
+        format @ (PixelFormat::Bitmask | PixelFormat::BltOnly) => {
+            return Err(DisplayConfigurationError::UnsupportedPixelFormat(format));
+        }
     };
 
-    // Disconnect the UEFI console from the serial device.
-    // Our own logger takes full ownership of the serial device.
-    if let Ok(handles) = boot::locate_handle_buffer(SearchType::ByProtocol(&Serial::GUID)) {
-        for handle in handles.iter() {
-            let _ = boot::disconnect_controller(*handle, None, None);
+    let mut framebuffer = gop.frame_buffer();
+    let addr = framebuffer.as_mut_ptr();
+    let slice = unsafe { slice::from_raw_parts_mut(addr, framebuffer.size()) };
+    let info = FrameBufferInfo {
+        byte_len: framebuffer.size(),
+        width: mode_info.resolution().0,
+        height: mode_info.resolution().1,
+        pixel_format,
+        bytes_per_pixel: 4,
+        stride: mode_info.stride(),
+    };
+    let raw_framebuffer_info = RawFrameBufferInfo {
+        addr: PhysAddr::new(addr as u64),
+        info,
+    };
+    Ok((slice, info, raw_framebuffer_info))
+}
+
+enum DisplayConfigurationError {
+    Uefi(uefi::Error),
+    NoSupportedResolution,
+    UnsupportedPixelFormat(PixelFormat),
+}
+
+impl From<uefi::Error> for DisplayConfigurationError {
+    fn from(value: uefi::Error) -> Self {
+        Self::Uefi(value)
+    }
+}
+
+impl fmt::Display for DisplayConfigurationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Uefi(error) => write!(f, "UEFI error: {error}"),
+            Self::NoSupportedResolution => write!(
+                f,
+                "No framebuffer resolution satisfies the configured constraints"
+            ),
+            Self::UnsupportedPixelFormat(pixel_format) => {
+                write!(f, "Pixel format is {pixel_format:?} is unsupported")
+            }
         }
     }
-    bootloader_x86_64_common::init_logger(
-        framebuffer,
-        config.log_level,
-        config.frame_buffer_logging,
-        config.serial_logging,
-    );
-
-    if raw_framebuffer_info.is_none() {
-        log::warn!(
-            "GOP provides no linear framebuffer (pixel format is BltOnly/Bitmask); booting headless"
-        );
-    }
-    raw_framebuffer_info
 }
 
 #[cfg(target_os = "uefi")]
