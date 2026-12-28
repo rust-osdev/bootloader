@@ -16,7 +16,7 @@ pub struct LockedLogger {
 }
 
 impl LockedLogger {
-    /// Create a new instance that logs to the given framebuffer, if available.
+    /// Create a new instance that logs to the given framebuffer and/or a serial port.
     pub fn new(
         framebuffer: Option<(&'static mut [u8], FrameBufferInfo)>,
         frame_buffer_logger_status: bool,
