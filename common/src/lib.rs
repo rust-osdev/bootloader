@@ -37,25 +37,38 @@ pub mod logger;
 
 const PAGE_SIZE: u64 = 4096;
 
-/// Initialize a text-based logger using the given pixel-based framebuffer as output.
+/// Initialize a text-based logger.
+///
+/// If a framebuffer is given, it is used as an additional log output (unless
+/// framebuffer logging is disabled).
 pub fn init_logger(
-    framebuffer: &'static mut [u8],
-    info: FrameBufferInfo,
+    framebuffer: Option<(&'static mut [u8], FrameBufferInfo)>,
     log_level: LevelFilter,
     frame_buffer_logger_status: bool,
     serial_logger_status: bool,
 ) {
+    let framebuffer_info = framebuffer.as_ref().map(|(_, info)| *info);
     let logger = logger::LOGGER.get_or_init(move || {
         logger::LockedLogger::new(
             framebuffer,
-            info,
             frame_buffer_logger_status,
             serial_logger_status,
         )
     });
     log::set_logger(logger).expect("logger already set");
     log::set_max_level(convert_level(log_level));
-    log::info!("Framebuffer info: {:?}", info);
+    if let Some(framebuffer_info) = framebuffer_info
+        && frame_buffer_logger_status
+    {
+        log::info!("Logging to framebuffer: {framebuffer_info:?}");
+    } else {
+        log::info!("Not logging to frame buffer");
+    }
+    if serial_logger_status {
+        log::info!("Logging to serial port");
+    } else {
+        log::info!("Not logging to serial port");
+    }
 }
 
 fn convert_level(level: LevelFilter) -> log::LevelFilter {
