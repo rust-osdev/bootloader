@@ -57,9 +57,17 @@ pub fn init_logger(
     });
     log::set_logger(logger).expect("logger already set");
     log::set_max_level(convert_level(log_level));
-    match framebuffer_info {
-        Some(info) => log::info!("Framebuffer info: {:?}", info),
-        None => log::info!("No framebuffer available; logging to serial port only"),
+    if let Some(framebuffer_info) = framebuffer_info
+        && frame_buffer_logger_status
+    {
+        log::info!("Logging to framebuffer: {framebuffer_info:?}");
+    } else {
+        log::info!("Not logging to frame buffer");
+    }
+    if serial_logger_status {
+        log::info!("Logging to serial port");
+    } else {
+        log::info!("Not logging to serial port");
     }
 }
 
