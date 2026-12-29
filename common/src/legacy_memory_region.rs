@@ -207,11 +207,12 @@ where
         }
 
         let initialized = &mut regions[..next_index];
-        unsafe {
+        let regions = unsafe {
             // inlined variant of: `MaybeUninit::slice_assume_init_mut(initialized)`
             // TODO: undo inlining when `slice_assume_init_mut` becomes stable
             &mut *(initialized as *mut [_] as *mut [_])
-        }
+        };
+        Self::merge_regions(regions)
     }
 
     fn split_and_add_region<U>(
@@ -289,6 +290,30 @@ where
                 .write(region)
         };
         *next_index += 1;
+    }
+
+    /// Merge contiguous regions.
+    fn merge_regions(regions: &mut [MemoryRegion]) -> &mut [MemoryRegion] {
+        regions.sort_unstable_by_key(|region| region.start);
+
+        // Start out with the first entry from the original slice and then
+        // merge/append subsequent entries.
+        let mut length = 1;
+        for i in 1..regions.len() {
+            // Check if the next region can be merged into the last region.
+            let next_region = regions[i];
+            let last_region = &mut regions[length - 1];
+            if last_region.kind == next_region.kind && last_region.end == next_region.start {
+                // Grow the last region to encompass the next region.
+                last_region.end = next_region.end;
+            } else {
+                // Otherwise append the next region.
+                regions[length] = next_region;
+                length += 1;
+            }
+        }
+
+        &mut regions[..length]
     }
 }
 
